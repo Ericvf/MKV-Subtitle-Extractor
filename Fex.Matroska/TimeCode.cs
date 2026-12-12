@@ -1,16 +1,11 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 
 namespace Fex.Matroska
 {
     public class TimeCode
     {
-        // Fields
-        private TimeSpan _time;
+        private TimeSpan time;
 
-        // Methods
         public TimeCode(TimeSpan timeSpan)
         {
             this.TimeSpan = timeSpan;
@@ -18,22 +13,22 @@ namespace Fex.Matroska
 
         public TimeCode(int hour, int minute, int seconds, int milliseconds)
         {
-            this._time = new TimeSpan(0, hour, minute, seconds, milliseconds);
+            this.time = new TimeSpan(0, hour, minute, seconds, milliseconds);
         }
 
         public void AddTime(double milliseconds)
         {
-            this._time = TimeSpan.FromMilliseconds(this._time.TotalMilliseconds + milliseconds);
+            this.time = TimeSpan.FromMilliseconds(this.time.TotalMilliseconds + milliseconds);
         }
 
         public void AddTime(long milliseconds)
         {
-            this._time = TimeSpan.FromMilliseconds(this._time.TotalMilliseconds + milliseconds);
+            this.time = TimeSpan.FromMilliseconds(this.time.TotalMilliseconds + milliseconds);
         }
 
         public void AddTime(TimeSpan timeSpan)
         {
-            this._time = TimeSpan.FromMilliseconds(this._time.TotalMilliseconds + timeSpan.TotalMilliseconds);
+            this.time = TimeSpan.FromMilliseconds(this.time.TotalMilliseconds + timeSpan.TotalMilliseconds);
         }
 
         public void AddTime(int hour, int minutes, int seconds, int milliseconds)
@@ -46,19 +41,18 @@ namespace Fex.Matroska
 
         public override string ToString()
         {
-            return string.Format("{0:00}:{1:00}:{2:00},{3:000}", new object[] { this._time.Hours, this._time.Minutes, this._time.Seconds, this._time.Milliseconds });
+            return string.Format("{0:00}:{1:00}:{2:00},{3:000}", new object[] { this.time.Hours, this.time.Minutes, this.time.Seconds, this.time.Milliseconds });
         }
 
-        // Properties
         public int Hours
         {
             get
             {
-                return this._time.Hours;
+                return this.time.Hours;
             }
             set
             {
-                this._time = new TimeSpan(0, value, this._time.Minutes, this._time.Seconds, this._time.Milliseconds);
+                this.time = new TimeSpan(0, value, this.time.Minutes, this.time.Seconds, this.time.Milliseconds);
             }
         }
 
@@ -66,11 +60,11 @@ namespace Fex.Matroska
         {
             get
             {
-                return this._time.Milliseconds;
+                return this.time.Milliseconds;
             }
             set
             {
-                this._time = new TimeSpan(0, this._time.Hours, this._time.Minutes, this._time.Seconds, value);
+                this.time = new TimeSpan(0, this.time.Hours, this.time.Minutes, this.time.Seconds, value);
             }
         }
 
@@ -78,11 +72,11 @@ namespace Fex.Matroska
         {
             get
             {
-                return this._time.Minutes;
+                return this.time.Minutes;
             }
             set
             {
-                this._time = new TimeSpan(0, this._time.Hours, value, this._time.Seconds, this._time.Milliseconds);
+                this.time = new TimeSpan(0, this.time.Hours, value, this.time.Seconds, this.time.Milliseconds);
             }
         }
 
@@ -90,11 +84,11 @@ namespace Fex.Matroska
         {
             get
             {
-                return this._time.Seconds;
+                return this.time.Seconds;
             }
             set
             {
-                this._time = new TimeSpan(0, this._time.Hours, this._time.Minutes, value, this._time.Milliseconds);
+                this.time = new TimeSpan(0, this.time.Hours, this.time.Minutes, value, this.time.Milliseconds);
             }
         }
 
@@ -102,11 +96,11 @@ namespace Fex.Matroska
         {
             get
             {
-                return this._time;
+                return this.time;
             }
             set
             {
-                this._time = value;
+                this.time = value;
             }
         }
 
@@ -114,15 +108,12 @@ namespace Fex.Matroska
         {
             get
             {
-                return this._time.TotalMilliseconds;
+                return this.time.TotalMilliseconds;
             }
             set
             {
-                this._time = TimeSpan.FromMilliseconds(value);
+                this.time = TimeSpan.FromMilliseconds(value);
             }
         }
     }
-
-
-
 }

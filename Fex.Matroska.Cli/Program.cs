@@ -3,6 +3,8 @@ using System;
 using System.CommandLine;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace Fex.Matroska.Cli
@@ -69,6 +71,8 @@ namespace Fex.Matroska.Cli
 
         private static void ExtractSubtitles(string fullName, string trackNo)
         {
+            fullName = PathHelper.GetLongPath(fullName);
+
             Console.WriteLine("Using file: {0}", fullName);
             Console.WriteLine("Exporting subtitle track(s): {0}", trackNo);
 
@@ -76,13 +80,19 @@ namespace Fex.Matroska.Cli
             string fileName = Path.GetFileName(fullName);
 
             Matroska mkv = new Matroska();
-            var tracks = mkv.GetMatroskaSubtitleTracks(fullName);
+            var tracks = mkv.GetMatroskaSubtitleTracks(fullName).ToArray();
 
-            Console.WriteLine("Tracks found in file: {0}", tracks.Count());
+            Console.WriteLine("Tracks found in file: {0}", tracks.Length);
 
             if (trackNo.Equals("All"))
             {
-                var orderedTracks = tracks.OrderBy(t => t.TrackNumber).ToArray();
+                var lang = new string[] { "nl", "nl-nl", "en", "en-us", "dut", "eng" };
+                var orderedTracks = tracks
+                    .Where(t => lang.Contains(t.Language, StringComparer.CurrentCultureIgnoreCase))
+                    .Where(t => t.CodecId.Equals("S_TEXT/UTF8", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(t => t.TrackNumber)
+                    .ToArray();
+
                 var extractions = new (Subtitle Subtitle, bool IsValid)[orderedTracks.Length];
 
                 foreach (var track in orderedTracks)
@@ -97,7 +107,7 @@ namespace Fex.Matroska.Cli
 
                 for (int index = 0; index < orderedTracks.Length; index++)
                 {
-                    SaveSubtitleAndReport(filePath, fileName, orderedTracks[index], extractions[index].Subtitle, extractions[index].IsValid);
+                    SaveSubtitleAndReport(filePath, fileName, tracks, orderedTracks[index], extractions[index].Subtitle, extractions[index].IsValid);
                 }
             }
             else if (!int.TryParse(trackNo, out int trackNoInt1) || trackNoInt1 < 1)
@@ -109,7 +119,7 @@ namespace Fex.Matroska.Cli
                 }
                 else
                 {
-                    ExtractSubtitleAndSave(fullName, filePath, fileName, mkv, track);
+                    ExtractSubtitleAndSave(fullName, filePath, fileName, mkv, tracks, track);
                 }
             }
             else
@@ -130,17 +140,17 @@ namespace Fex.Matroska.Cli
                     }
                     else
                     {
-                        ExtractSubtitleAndSave(fullName, filePath, fileName, mkv, track);
+                        ExtractSubtitleAndSave(fullName, filePath, fileName, mkv, tracks, track);
                     }
                 }
             }
         }
 
-        private static void ExtractSubtitleAndSave(string fullName, string filePath, string fileName, Matroska mkv, MatroskaSubtitleInfo track)
+        private static void ExtractSubtitleAndSave(string fullName, string filePath, string fileName, Matroska mkv, MatroskaSubtitleInfo[] tracks, MatroskaSubtitleInfo track)
         {
             PrintExtractionInfo(track);
             var extraction = ExtractSubtitle(fullName, mkv, track);
-            SaveSubtitleAndReport(filePath, fileName, track, extraction.Subtitle, extraction.IsValid);
+            SaveSubtitleAndReport(filePath, fileName, tracks, track, extraction.Subtitle, extraction.IsValid);
         }
 
         private static void PrintExtractionInfo(MatroskaSubtitleInfo track)
@@ -156,11 +166,13 @@ namespace Fex.Matroska.Cli
             return (subtitle, isValid);
         }
 
-        private static void SaveSubtitleAndReport(string filePath, string fileName, MatroskaSubtitleInfo track, Subtitle subtitle, bool isSubtitleValid)
+        private static void SaveSubtitleAndReport(string filePath, string fileName, MatroskaSubtitleInfo[] tracks, MatroskaSubtitleInfo track, Subtitle subtitle, bool isSubtitleValid)
         {
             if (isSubtitleValid)
             {
-                var subtitleFileName = Path.Combine(filePath, fileName + "." + track.Language.ToString() + ".srt");
+                var hasDuplicateLanguage = tracks.Count(candidate => candidate.Language.Equals(track.Language, StringComparison.OrdinalIgnoreCase)) > 1;
+                var trackSuffix = hasDuplicateLanguage ? ".track" + track.TrackNumber : string.Empty;
+                var subtitleFileName = Path.Combine(filePath, fileName + "." + track.Language + trackSuffix + ".srt");
                 var srtText = subtitle.ToSrtFormat();
 
                 File.WriteAllText(subtitleFileName, srtText);
@@ -228,6 +240,25 @@ namespace Fex.Matroska.Cli
                 command,
                 expectedCommand,
                 StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    public class PathHelper
+    {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint GetLongPathName(string shortPath,StringBuilder longPath,uint bufferLength);
+
+        public static string GetLongPath(string path)
+        {
+            var buffer = new StringBuilder(32768);
+
+            uint result = GetLongPathName(path, buffer, (uint)buffer.Capacity);
+
+            if (result == 0)
+                throw new System.ComponentModel.Win32Exception(
+                    Marshal.GetLastWin32Error());
+
+            return buffer.ToString();
         }
     }
 }

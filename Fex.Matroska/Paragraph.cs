@@ -14,7 +14,6 @@ namespace Fex.Matroska
         public TimeCode EndTime { get; set; }
         public string Text { get; set; }
 
-        // Methods
         public Paragraph()
         {
             this.StartTime = new TimeCode(TimeSpan.FromSeconds(0.0));
@@ -80,7 +79,6 @@ namespace Fex.Matroska
             return string.Concat(new object[] { this.StartTime, " --> ", this.EndTime, Environment.NewLine, this.Text });
         }
 
-        // Properties
         public TimeCode Duration
         {
             get

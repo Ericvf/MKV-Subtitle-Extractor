@@ -2,15 +2,15 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.IO;
+using System.Numerics;
+using System.Text;
 
 namespace Fex.Matroska
 {
     public class Matroska
     {
-        private void AnalyzeMatroskaBlock(FileStream stream, Subtitle subtitle, int trackNumber, long clusterTimeCode)
+        private void AnalyzeMatroskaBlock(Stream stream, Subtitle subtitle, int trackNumber, long clusterTimeCode)
         {
             long matroskaVariableSizeUnsignedInt = 0L;
             byte b = (byte)stream.ReadByte();
@@ -65,7 +65,7 @@ namespace Fex.Matroska
             }
         }
 
-        private void AnalyzeMatroskaCluster(FileStream stream, Subtitle subtitle, int trackNumber)
+        private void AnalyzeMatroskaCluster(Stream stream, Subtitle subtitle, int trackNumber)
         {
             bool flag = false;
             long clusterTimeCode = 0L;
@@ -100,7 +100,7 @@ namespace Fex.Matroska
             }
         }
 
-        private void AnalyzeMatroskaSegmentInformation(FileStream stream, long endPosition)
+        private static void AnalyzeMatroskaSegmentInformation(Stream stream, long endPosition)
         {
             bool flag = false;
             long num6 = 0L;
@@ -135,21 +135,12 @@ namespace Fex.Matroska
                     stream.Seek(matroskaDataSize, SeekOrigin.Current);
                 }
             }
-            //if ((num6 > 0L) && (num7 > 0.0))
-            //{
-            //    this._durationInMilliseconds = (num7 / ((double)num6)) * 1000000.0;
-            //}
-            //else if (num7 > 0.0)
-            //{
-            //    this._durationInMilliseconds = num7;
-            //}
         }
 
-        private void AnalyzeMatroskaTrackEntry(FileStream stream, List<MatroskaSubtitleInfo> subtitleList)
+        private static  void AnalyzeMatroskaTrackEntry(Stream stream, List<MatroskaSubtitleInfo> subtitleList)
         {
             bool flag = false;
             long num5 = 0L;
-            bool flag2 = false;
             bool flag3 = false;
             long num7 = 0L;
             string matroskaString = string.Empty;
@@ -181,9 +172,8 @@ namespace Fex.Matroska
                             continue;
                         case 0xe0:
                             num6 = stream.Position + matroskaDataSize;
-                            this.AnalyzeMatroskaTrackVideo(stream, num6);
+                            AnalyzeMatroskaTrackVideo(stream, num6);
                             stream.Seek(num6, SeekOrigin.Begin);
-                            flag2 = true;
                             continue;
                         case 0xd7:
                             num6 = stream.Position + matroskaDataSize;
@@ -234,15 +224,7 @@ namespace Fex.Matroska
                     stream.Seek(matroskaDataSize, SeekOrigin.Current);
                 }
             }
-            if (flag2)
-            {
-                //if (num5 > 0L)
-                //{
-                //    this._frameRate = 1.0 / (((double)num5) / 1000000000.0);
-                //}
-                //this._videoCodecId = str3 + " " + str5.Trim();
-            }
-            else if (flag3)
+            if (flag3)
             {
                 MatroskaSubtitleInfo item = new MatroskaSubtitleInfo();
                 item.Name = string.IsNullOrWhiteSpace(matroskaString)
@@ -258,7 +240,7 @@ namespace Fex.Matroska
             }
         }
 
-        private void AnalyzeMatroskaTracks(FileStream stream, List<MatroskaSubtitleInfo> subtitleList)
+        private static  void AnalyzeMatroskaTracks(Stream stream, List<MatroskaSubtitleInfo> subtitleList)
         {
             bool flag = false;
             while ((stream.Position < stream.Length) && !flag)
@@ -276,7 +258,7 @@ namespace Fex.Matroska
                     if (matroskaTracksId == 0xae)
                     {
                         long offset = stream.Position + matroskaDataSize;
-                        this.AnalyzeMatroskaTrackEntry(stream, subtitleList);
+                        AnalyzeMatroskaTrackEntry(stream, subtitleList);
                         stream.Seek(offset, SeekOrigin.Begin);
                         continue;
                     }
@@ -285,7 +267,7 @@ namespace Fex.Matroska
             }
         }
 
-        private void AnalyzeMatroskaTrackVideo(FileStream stream, long endPosition)
+        private static  void AnalyzeMatroskaTrackVideo(Stream stream, long endPosition)
         {
             bool flag = false;
             while ((stream.Position < stream.Length) && !flag)
@@ -307,14 +289,12 @@ namespace Fex.Matroska
                             num5 = stream.Position + matroskaDataSize;
                             b = (byte)stream.ReadByte();
                             matroskaDataSize = GetMatroskaDataSize(stream, matroskaDataSize, b);
-                            //this._pixelWidth = (int)matroskaDataSize;
                             stream.Seek(num5, SeekOrigin.Begin);
                             continue;
                         case 0xba:
                             num5 = stream.Position + matroskaDataSize;
                             b = (byte)stream.ReadByte();
                             matroskaDataSize = GetMatroskaDataSize(stream, matroskaDataSize, b);
-                            //this._pixelHeight = (int)matroskaDataSize;
                             stream.Seek(num5, SeekOrigin.Begin);
                             continue;
                     }
@@ -323,28 +303,28 @@ namespace Fex.Matroska
             }
         }
 
-        private static double GetFloat32(FileStream stream)
+        private static double GetFloat32(Stream stream)
         {
             Span<byte> value = stackalloc byte[sizeof(uint)];
             stream.ReadExactly(value);
             return BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32BigEndian(value));
         }
 
-        private static double GetFloat64(FileStream stream)
+        private static double GetFloat64(Stream stream)
         {
             Span<byte> value = stackalloc byte[sizeof(ulong)];
             stream.ReadExactly(value);
             return BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64BigEndian(value));
         }
 
-        private static short GetInt16(FileStream stream)
+        private static short GetInt16(Stream stream)
         {
             Span<byte> value = stackalloc byte[sizeof(short)];
             stream.ReadExactly(value);
             return BinaryPrimitives.ReadInt16BigEndian(value);
         }
 
-        private static uint GetUInt32(FileStream stream, byte firstByte)
+        private static uint GetUInt32(Stream stream, byte firstByte)
         {
             Span<byte> value = stackalloc byte[sizeof(uint)];
             value[0] = firstByte;
@@ -352,16 +332,37 @@ namespace Fex.Matroska
             return BinaryPrimitives.ReadUInt32BigEndian(value);
         }
 
-        private static uint GetMatroskaClusterId(FileStream stream)
+        private static uint GetMatroskaClusterId(Stream stream)
         {
             int firstByte = stream.ReadByte();
             if (firstByte < 0) return 0;
 
             uint id = (uint)firstByte;
 
-            if (id is 0xE7 or 0xA7 or 0xAB or 0xA0 or 0xA1 or 0xA2 or 0xA6 or 0xEE or
-                      0xA5 or 0x9B or 0xFA or 0xFB or 0xFD or 0xA4 or 0x8E or 0xCC or
-                      0xCD or 0xCB or 0xCE or 0xCF or 0xA3)
+            if (id is 0xE7 // Timestamp
+                   or 0xA7 // Position
+                   or 0xAB // PrevSize
+                   or 0xA0 // BlockGroup
+                   or 0xA1 // Block
+                   or 0xA2 // BlockVirtual
+                   or 0xA6 // BlockMore
+                   or 0xEE // EncryptedBlock
+                   or 0xA5 // BlockAdditional
+                   or 0x9B // BlockDuration
+                   or 0xFA // ReferencePriority
+                   or 0xFB // ReferenceBlock
+                   or 0xFD // ReferenceVirtual
+                   or 0xA4 // CodecState
+                   or 0x8E // Slices
+                   or 0xCC // TimeSlice
+                   or 0xCD // LaceNumber
+                   or 0xCB // FrameNumber
+                   or 0xCE // BlockAdditionID
+                   or 0xCF // Delay
+                   or 0xA3 // SimpleBlock
+                   or 0xBF // CRC-32
+                   or 0xEC // Void
+                   ) 
             {
                 return id;
             }
@@ -371,10 +372,14 @@ namespace Fex.Matroska
 
             id = (id << 8) | (uint)secondByte;
 
-            return id is 0x5854 or 0x58D7 or 0x75A1 ? id : 0;
+            return id is 0x5854 // SilentTracks
+                      or 0x58D7 // SilentTrackNumber
+                      or 0x75A1 // BlockAdditions
+                ? id
+                : 0;
         }
 
-        private static long GetMatroskaDataSize(FileStream stream, long sizeOfSize, byte firstByte)
+        private static long GetMatroskaDataSize(Stream stream, long sizeOfSize, byte firstByte)
         {
             if (sizeOfSize < 1L || sizeOfSize > 8L)
             {
@@ -393,7 +398,7 @@ namespace Fex.Matroska
             return (long)BinaryPrimitives.ReadUInt64BigEndian(value);
         }
 
-        private static uint GetMatroskaId(FileStream stream)
+        private static uint GetMatroskaId(Stream stream)
         {
             int firstByte = stream.ReadByte();
             if (firstByte < 0) return 0;
@@ -419,7 +424,7 @@ namespace Fex.Matroska
                 : 0;
         }
 
-        private static uint GetMatroskaSegmentInfoId(FileStream stream)
+        private static uint GetMatroskaSegmentInfoId(Stream stream)
         {
             int firstByte = stream.ReadByte();
             if (firstByte < 0) return 0;
@@ -464,7 +469,7 @@ namespace Fex.Matroska
                 : 0;
         }
 
-        private static string GetMatroskaString(FileStream stream, long size)
+        private static string GetMatroskaString(Stream stream, long size)
         {
             if (size <= 0L || size > int.MaxValue)
             {
@@ -494,7 +499,7 @@ namespace Fex.Matroska
             }
         }
 
-        private static uint GetMatroskaTrackEntryId(FileStream stream)
+        private static uint GetMatroskaTrackEntryId(Stream stream)
         {
             int firstByte = stream.ReadByte();
             if (firstByte < 0) return 0;
@@ -555,7 +560,7 @@ namespace Fex.Matroska
                 : 0;
         }
 
-        private static uint GetMatroskaTracksId(FileStream stream) => stream.ReadByte() switch
+        private static uint GetMatroskaTracksId(Stream stream) => stream.ReadByte() switch
         {
             0xAE => 0xAE, // TrackEntry
             0xEC => 0xEC, // Void
@@ -563,7 +568,7 @@ namespace Fex.Matroska
             _ => 0
         };
 
-        private static uint GetMatroskaTrackVideoId(FileStream stream)
+        private static uint GetMatroskaTrackVideoId(Stream stream)
         {
             int firstByte = stream.ReadByte();
             if (firstByte < 0) return 0;
@@ -606,7 +611,7 @@ namespace Fex.Matroska
                 : 0;
         }
 
-        private long GetMatroskaVariableSizeUnsignedInt(FileStream stream, long sizeOfSize)
+        private long GetMatroskaVariableSizeUnsignedInt(Stream stream, long sizeOfSize)
         {
             if (sizeOfSize < 1L || sizeOfSize > sizeof(ulong))
             {
@@ -619,7 +624,7 @@ namespace Fex.Matroska
             return (long)BinaryPrimitives.ReadUInt64BigEndian(value);
         }
 
-        private static int ReadMatroskaBytes(FileStream stream, ref Span<byte> destination)
+        private static int ReadMatroskaBytes(Stream stream, ref Span<byte> destination)
         {
             int bytesToRead = destination.Length;
             while (!destination.IsEmpty)
@@ -636,171 +641,138 @@ namespace Fex.Matroska
             return bytesToRead - destination.Length;
         }
 
-        private static int GetMatroskaVariableIntLength(byte b)
+        private static int GetMatroskaVariableIntLength(byte b) =>
+            b == 0 ? 0 : BitOperations.LeadingZeroCount(b) - 23;
+
+        private static bool TryReadElementSize(Stream stream, out long size)
         {
-            byte num = 0;
-            int num2 = 0xff;
-            num2 |= b;
-            if (num2 == 0xff)
-            {
-                num = 1;
-            }
-            num2 = 0x7f;
-            num2 |= b;
-            if (num2 == 0x7f)
-            {
-                num = 2;
-            }
-            num2 = 0x3f;
-            num2 |= b;
-            if (num2 == 0x3f)
-            {
-                num = 3;
-            }
-            num2 = 0x1f;
-            num2 |= b;
-            if (num2 == 0x1f)
-            {
-                num = 4;
-            }
-            num2 = 15;
-            num2 |= b;
-            if (num2 == 15)
-            {
-                num = 5;
-            }
-            num2 = 7;
-            num2 |= b;
-            if (num2 == 7)
-            {
-                num = 6;
-            }
-            num2 = 3;
-            num2 |= b;
-            if (num2 == 3)
-            {
-                num = 7;
-            }
-            num2 = 1;
-            num2 |= b;
-            if (num2 == 1)
-            {
-                num = 8;
-            }
-            return num;
+            size = 0;
+            int firstByte = stream.ReadByte();
+            if (firstByte < 0) return false;
+
+            byte b = (byte)firstByte;
+            int length = GetMatroskaVariableIntLength(b);
+            if (length == 0) return false;
+
+            size = GetMatroskaDataSize(stream, length, b);
+            return true;
         }
 
         public Subtitle GetMatroskaSubtitle(string fileName, int trackNumber, out bool isValid)
         {
             var subtitle = new Subtitle();
-            using (var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read))
+            isValid = false;
+
+            using var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            if (GetMatroskaId(stream) != 0x1A45DFA3) // EBML
             {
-                if (GetMatroskaId(stream) != 0x1a45dfa3)
+                return subtitle;
+            }
+
+            isValid = true;
+
+            if (!TryReadElementSize(stream, out long headerSize))
+            {
+                return subtitle;
+            }
+
+            stream.Seek(headerSize, SeekOrigin.Current);
+
+            while (stream.Position < stream.Length)
+            {
+                uint matroskaId = GetMatroskaId(stream);
+                if (matroskaId == 0 || !TryReadElementSize(stream, out long dataSize))
                 {
-                    isValid = false;
+                    break;
                 }
-                else
+
+                switch (matroskaId)
                 {
-                    isValid = true;
-                    byte b = (byte)stream.ReadByte();
-                    int matroskaVariableIntLength = GetMatroskaVariableIntLength(b);
-                    long matroskaDataSize = GetMatroskaDataSize(stream, matroskaVariableIntLength, b);
-                    stream.Seek(matroskaDataSize, SeekOrigin.Current);
-                    bool flag = false;
-                    for (bool flag2 = false; !flag2 && !flag; flag2 = stream.Position >= stream.Length)
-                    {
-                        uint matroskaId = GetMatroskaId(stream);
-                        if (matroskaId == 0)
+                    case 0x18538067: // Segment 
+                        break;
+
+                    case 0x1549A966: // Info (Segment Information)
                         {
-                            flag = true;
+                            long nextElementPos = stream.Position + dataSize;
+                            AnalyzeMatroskaSegmentInformation(stream, nextElementPos);
+                            stream.Seek(nextElementPos, SeekOrigin.Begin);
+                            break;
                         }
-                        else
+
+                    case 0x1F43B675: // Cluster
                         {
-                            long num5;
-                            b = (byte)stream.ReadByte();
-                            matroskaVariableIntLength = GetMatroskaVariableIntLength(b);
-                            matroskaDataSize = GetMatroskaDataSize(stream, matroskaVariableIntLength, b);
-                            switch (matroskaId)
-                            {
-                                case 0x1549a966:
-                                    num5 = stream.Position + matroskaDataSize;
-                                    this.AnalyzeMatroskaSegmentInformation(stream, num5);
-                                    stream.Seek(num5, SeekOrigin.Begin);
-                                    break;
-                                case 0x1654ae6b:
-                                    num5 = stream.Position + matroskaDataSize;
-                                    //    this.AnalyzeMatroskaTracks(stream, subtitleTracks);
-                                    stream.Seek(num5, SeekOrigin.Begin);
-                                    break;
-                                case 0x1f43b675:
-                                    num5 = stream.Position + matroskaDataSize;
-                                    this.AnalyzeMatroskaCluster(stream, subtitle, trackNumber);
-                                    stream.Seek(num5, SeekOrigin.Begin);
-                                    break;
-                                default:
-                                    if (matroskaId != 0x18538067)
-                                    {
-                                        stream.Seek(matroskaDataSize, SeekOrigin.Current);
-                                    }
-                                    break;
-                            }
+                            long nextElementPos = stream.Position + dataSize;
+                            AnalyzeMatroskaCluster(stream, subtitle, trackNumber);
+                            stream.Seek(nextElementPos, SeekOrigin.Begin);
+                            break;
                         }
-                    }
+
+                    default:
+                        stream.Seek(dataSize, SeekOrigin.Current);
+                        break;
                 }
             }
+
             return subtitle;
         }
 
         public IEnumerable<MatroskaSubtitleInfo> GetMatroskaSubtitleTracks(string fileName)
         {
             var subtitleTracks = new List<MatroskaSubtitleInfo>();
-            using (var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            if (GetMatroskaId(stream) != 0x1A45DFA3) // EBML
             {
-                if (GetMatroskaId(stream) == 0x1a45dfa3)
+                return subtitleTracks;
+            }
+
+            if (!TryReadElementSize(stream, out long headerSize))
+            {
+                return subtitleTracks;
+            }
+
+            stream.Seek(headerSize, SeekOrigin.Current);
+
+            while (stream.Position < stream.Length)
+            {
+                uint matroskaId = GetMatroskaId(stream);
+                if (matroskaId == 0 || !TryReadElementSize(stream, out long dataSize))
                 {
-                    byte b = (byte)stream.ReadByte();
-                    int matroskaVariableIntLength = GetMatroskaVariableIntLength(b);
-                    long matroskaDataSize = GetMatroskaDataSize(stream, matroskaVariableIntLength, b);
-                    stream.Seek(matroskaDataSize, SeekOrigin.Current);
-                    bool flag = false;
-                    for (bool flag2 = false; !flag2 && !flag; flag2 = stream.Position >= stream.Length)
-                    {
-                        uint matroskaId = GetMatroskaId(stream);
-                        if (matroskaId == 0)
+                    break;
+                }
+
+                switch (matroskaId)
+                {
+                    case 0x18538067: // Segment
+                        break;
+
+                    case 0x1549A966: // Info (Segment Information)
                         {
-                            flag = true;
+                            long nextElementPos = stream.Position + dataSize;
+                            AnalyzeMatroskaSegmentInformation(stream, nextElementPos);
+                            stream.Seek(nextElementPos, SeekOrigin.Begin);
+                            break;
                         }
-                        else
+
+                    case 0x1654AE6B: // Tracks
                         {
-                            long num5;
-                            b = (byte)stream.ReadByte();
-                            matroskaVariableIntLength = GetMatroskaVariableIntLength(b);
-                            matroskaDataSize = GetMatroskaDataSize(stream, matroskaVariableIntLength, b);
-                            switch (matroskaId)
-                            {
-                                case 0x1549a966:
-                                    num5 = stream.Position + matroskaDataSize;
-                                    this.AnalyzeMatroskaSegmentInformation(stream, num5);
-                                    stream.Seek(num5, SeekOrigin.Begin);
-                                    break;
-                                case 0x1654ae6b:
-                                    num5 = stream.Position + matroskaDataSize;
-                                    this.AnalyzeMatroskaTracks(stream, subtitleTracks);
-                                    stream.Seek(num5, SeekOrigin.Begin);
-                                    flag = true;
-                                    break;
-                                default:
-                                    if (matroskaId != 0x18538067)
-                                    {
-                                        stream.Seek(matroskaDataSize, SeekOrigin.Current);
-                                    }
-                                    break;
-                            }
+                            long nextElementPos = stream.Position + dataSize;
+                            AnalyzeMatroskaTracks(stream, subtitleTracks);
+                            stream.Seek(nextElementPos, SeekOrigin.Begin);
+                            return subtitleTracks;
                         }
-                    }
+
+                    default: 
+                        stream.Seek(dataSize, SeekOrigin.Current);
+                        break;
                 }
             }
-            return subtitleTracks.ToArray();
+
+            return subtitleTracks;
+
+  
+
         }
     }
 }
