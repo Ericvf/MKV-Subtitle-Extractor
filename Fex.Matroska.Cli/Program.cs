@@ -18,6 +18,7 @@ namespace Fex.Matroska.Cli
                 Description = "The full path to the Matroska file",
                 Required = true
             };
+
             var trackOption = new Option<string>("--trackNo", "-t")
             {
                 Description = "The track number to extract (default: All)",
@@ -32,9 +33,7 @@ namespace Fex.Matroska.Cli
 
             rootCommand.SetAction(parseResult =>
             {
-                ExtractSubtitles(
-                    parseResult.GetValue(filenameOption)!,
-                    parseResult.GetValue(trackOption) ?? "All");
+                ExtractSubtitles(parseResult.GetValue(filenameOption)!, parseResult.GetValue(trackOption) ?? "All");
                 return 0;
             });
 
