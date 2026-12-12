@@ -1,7 +1,9 @@
 ﻿using Microsoft.Win32;
 using System;
+using System.CommandLine;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Fex.Matroska.Cli
 {
@@ -9,43 +11,65 @@ namespace Fex.Matroska.Cli
     {
         private const string RegistryPath = @"Software\Classes\SystemFileAssociations\.mkv\shell\ExtractSubtitles";
 
-        static void Main(string[] args)
+        static async Task<int> Main(string[] args)
         {
+            var filenameOption = new Option<string>("--filename", "-f")
+            {
+                Description = "The full path to the Matroska file",
+                Required = true
+            };
+            var trackOption = new Option<string>("--trackNo", "-t")
+            {
+                Description = "The track number to extract (default: All)",
+                DefaultValueFactory = _ => "All"
+            };
+
+            var rootCommand = new RootCommand("Extract subtitles from Matroska (.mkv) files")
+            {
+                filenameOption,
+                trackOption
+            };
+
+            rootCommand.SetAction(parseResult =>
+            {
+                ExtractSubtitles(
+                    parseResult.GetValue(filenameOption)!,
+                    parseResult.GetValue(trackOption) ?? "All");
+                return 0;
+            });
+
             if (args.Length == 0)
             {
-                Console.WriteLine("Usage: Fex.Matroska.Cli --filename <filename> [--trackNo <trackNo>]");
-                Console.WriteLine("       Fex.Matroska.Cli -f <filename> [-t <trackNo>]");
-                Console.WriteLine();
-                Console.WriteLine("Options:");
-                Console.WriteLine("  --filename, -f   The full path to the Matroska file");
-                Console.WriteLine("  --trackNo, -t    The track number to extract (default: All)");
+                await rootCommand.Parse(["--help"]).InvokeAsync();
 
                 if (IsContextMenuInstalled())
                 {
                     UninstallContextMenu();
-                    Console.WriteLine();
+                    Console.ForegroundColor = ConsoleColor.Red;
                     Console.WriteLine("Context menu successfully removed.");
                     Console.ReadLine();
                 }
                 else
                 {
                     InstallContextMenu();
-                    Console.WriteLine();
+                    Console.ForegroundColor = ConsoleColor.Green;
                     Console.WriteLine("Context menu successfully installed.");
                     Console.ReadLine();
                 }
 
-                return;
+                return 0;
             }
-            else if (args.Length == 1)
+
+            if (args.Length == 1 && !args[0].StartsWith("-", StringComparison.Ordinal))
             {
                 args = ["--filename", args[0]];
             }
 
-            var arguments = new Arguments(args);
-            string fullName = arguments["filename"] ?? arguments["f"];
-            string trackNo = arguments["trackNo"] ?? arguments["t"] ?? "All";
+            return await rootCommand.Parse(args).InvokeAsync();
+        }
 
+        private static void ExtractSubtitles(string fullName, string trackNo)
+        {
             Console.WriteLine("Using file: {0}", fullName);
             Console.WriteLine("Exporting subtitle track(s): {0}", trackNo);
 
@@ -67,7 +91,7 @@ namespace Fex.Matroska.Cli
                     PrintExtractionInfo(track);
                 }
 
-                System.Threading.Tasks.Parallel.For(0, orderedTracks.Length, index =>
+                Parallel.For(0, orderedTracks.Length, index =>
                 {
                     extractions[index] = ExtractSubtitle(fullName, mkv, orderedTracks[index]);
                 });
@@ -206,6 +230,5 @@ namespace Fex.Matroska.Cli
                 expectedCommand,
                 StringComparison.OrdinalIgnoreCase);
         }
-
     }
 }
